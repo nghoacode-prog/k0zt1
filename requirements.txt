@@ -1,5 +1,16 @@
-Flask==3.0.3
-gunicorn==22.0.0
-requests==2.32.3
+# PAW TX WEB — requirements.txt (đặt ở gốc repo GitHub, ngang hàng file chính)
+# Deploy Render:
+#   Build Command  = pip install -r requirements.txt
+#   Start Command  = gunicorn web_ab:app --timeout 120 --workers 1 --threads 8
+#   (file chính đặt tên web_ab.py; nếu đặt tên app.py thì sửa thành app:app)
+# Environment (Render → Environment):
+#   ADMIN_PASS = mật khẩu trang /admin (đỔI NGAY, đừng để mặc định pawadmin)
+#   SECRET_KEY = chuỗi random dài bất kỳ
+#   AB_VERIFY_SSL_WS = 1  (chỉ đặt nếu kết nối WS game báo lỗi chứng chỉ)
+# Mẹo: ping URL bằng UptimeRobot mỗi 5 phút để Render free không ngủ.
 
-# === END requirements.txt ===
+flask==3.0.3
+requests==2.32.3
+websocket-client==1.8.0
+python-socketio==5.11.4
+gunicorn==22.0.0
