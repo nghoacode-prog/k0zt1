@@ -1,0 +1,103 @@
+════════════════════════════════════════════════════════════
+PAW TX WEB v50 — UP RENDER FREE (5 phút)
+════════════════════════════════════════════════════════════
+
+FILE UP LÊN GITHUB (tất cả nằm ở thư mục gốc của repo):
+  web_ab.py           ← file chính, BẮT BUỘC
+  requirements.txt    ← BẮT BUỘC
+  render.yaml         ← dùng nếu tạo bằng Blueprint (cách 1)
+  Procfile            ← không cần cho Render, up cũng không sao
+
+
+────────────────────────────────────────
+CÁCH 1 — BLUEPRINT (nhanh nhất, 4 bước)
+────────────────────────────────────────
+1. github.com → New repository (Private cũng được) → Create
+2. Add file → Upload files → kéo 4 file trên vào → Commit
+3. render.com → New + → Blueprint → chọn repo vừa tạo → Apply
+4. Render hỏi ADMIN_PASS → nhập mật khẩu mạnh → Apply
+   Đợi ~3 phút → link dạng https://paw-tx-xxxx.onrender.com
+
+────────────────────────────────────────
+CÁCH 2 — WEB SERVICE THỦ CÔNG
+────────────────────────────────────────
+1. GitHub: upload web_ab.py + requirements.txt
+2. Render → New + → Web Service → connect repo
+     Language        : Python 3
+     Build Command   : pip install -r requirements.txt
+     Start Command   : gunicorn web_ab:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 300
+     Instance Type   : Free
+3. Tab Environment → thêm các biến ở dưới → Save (Render tự deploy lại)
+
+
+────────────────────────────────────────
+BIẾN MÔI TRƯỜNG — ĐỔI GÌ, ĐỂ GÌ
+────────────────────────────────────────
+BẮT BUỘC ĐỔI (2 biến):
+  ADMIN_PASS
+      mật khẩu vào /admin. Mặc định là "pawadmin" → PHẢI đổi.
+      Ví dụ: PawTx@2026!x9
+
+  SECRET_KEY
+      chuỗi random dài ≥32 ký tự. Trên Render bấm nút "Generate" là xong.
+      Thiếu biến này: mỗi lần deploy lại sẽ mất phiên đăng nhập web,
+      và KHÔNG giải mã được TK/MK game đã lưu (phải login game lại).
+
+NÊN CÓ:
+  PYTHON_VERSION = 3.11.9
+  AB_VERIFY_SSL_WS = 1
+      Chỉ đặt = 1 khi Log của Render báo lỗi chứng chỉ SSL ở phần WS game.
+      Không lỗi thì để trống (=0, verify ON).
+
+TUỲ CHỌN — không rành thì để nguyên mặc định:
+  AB_COOKIE_SECURE = 1        (1 = cookie chỉ đi qua HTTPS; test local http thì đặt 0)
+  AB_POLL_SEC      = 2.0      (nhịp poll phiên, giây)
+  AB_BET_DELAY     = 8.0      (giây chờ trước khi đặt lệnh bàn HŨ)
+  AB_KEYS_FILE     = /var/data/ab_keys.json    (chỉ khi gắn Disk trả phí)
+  AB_USERS_FILE    = /var/data/ab_users.json   (chỉ khi gắn Disk trả phí)
+  ADMIN_PASS_HASH  = pbkdf2$200000$salt$hash   (thay cho ADMIN_PASS, khỏi lưu pass thô)
+
+
+────────────────────────────────────────
+SAU KHI DEPLOY — TEST 3 BƯỚC
+────────────────────────────────────────
+1. Mở  https://.../healthz  → phải thấy: {"ok": true, "svc": "paw-tx-web"}
+2. Mở  https://.../admin    → login ADMIN_PASS → tạo 1 key 1 ngày
+3. Mở  https://.../tool     → nhập key → đăng nhập game → bấm BẮT ĐẦU
+
+
+────────────────────────────────────────
+3 ĐIỀU PHẢI BIẾT VỀ RENDER FREE
+────────────────────────────────────────
+1) Ngủ sau 15 phút không có truy cập → bot cược DỪNG.
+   Fix: uptimerobot.com (free) → Add New Monitor → HTTP(s) →
+        dán https://.../healthz → interval 5 phút → Create.
+
+2) Ổ đĩa là TẠM: mỗi lần deploy code mới, ab_keys.json / ab_users.json về rỗng.
+   Fix: trước khi sửa code → /admin → Xuất backup JSON.
+        Sau deploy → /admin → Nạp lại backup.
+        (Muốn data sống thật thì gắn Disk trả phí + set 2 biến AB_KEYS_FILE /
+         AB_USERS_FILE như trên.)
+
+3) RAM 512MB / CPU 0.1: chạy 1 tài khoản game là êm. Bật 2 bàn cùng lúc
+   vẫn được nhưng đừng mở nhiều user auto cùng lúc.
+
+
+────────────────────────────────────────
+BẢN NÀY GỒM GÌ
+────────────────────────────────────────
+· Nền v44.3 gốc của mày: giữ nguyên toàn bộ UI / key / admin / 2 bàn / phiên game
+· 3 fix mày báo:
+    - Auto dự đoán là auto cược luôn (vào game là bật cược) + watchdog ép cược
+    - Thanh cược: mức được CHỐT cả chuỗi, không nhảy loạn về mức 1 khi số dư tụt
+      (chốt mức lock / biên 70% / tắt — chỉnh trong Thiết lập cược)
+    - Thuật toán: engine v37 (19 mô hình, ensemble v2, hiệu chỉnh nhiệt T, cổng
+      vào tiền, Kelly, cold-start)
+· Bảo mật: CSRF 2 lớp (Origin + double-submit), CSP/nosniff/DENY frame/HSTS,
+  PBKDF2 100k cho pass web, TK/MK game mã hóa HMAC-CTR + tag (không còn base64
+  đọc được), admin sai 5 lần khóa IP 30 phút + audit log, rate-limit theo IP,
+  body ≤1MB, SECRET_KEY tự sinh 1 lần nếu không set env.
+
+LƯU Ý: engine v37 trên dữ liệu thật cho Acc ~44–56%, Brier ~0.25 → đừng bán
+câu "ăn 65%". Muốn ăn ít thua ít thì bật "Chỉ khi đủ lợi thế"; muốn phiên nào
+cũng có lệnh thì để "LUÔN CƯỢC".
